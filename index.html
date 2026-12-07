@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D9E75">
+<title>청소 로봇 리모컨</title>
+<style>
+:root{--bg:#f3f2ee;--card:#ffffff;--text:#1f1f1d;--muted:#6b6a65;--line:rgba(0,0,0,.10);--chip:#eeede8;
+--teal:#1D9E75;--teal-soft:#9FE1CB;--teal-ink:#085041;--red:#A32D2D;--red-soft:#FCEBEB;--amber:#854F0B;--amber-soft:#FAEEDA;
+--green-soft:#EAF3DE;--green-ink:#27500A;--btn:#ffffff;--btn-line:rgba(0,0,0,.18);--primary:#191919;--on-primary:#ffffff;--rail:#888780}
+@media (prefers-color-scheme:dark){:root{--bg:#151514;--card:#1f1f1f;--text:#ecebe6;--muted:#a3a29c;--line:rgba(255,255,255,.08);--chip:#2a2a29;
+--teal-soft:#0F6E56;--teal-ink:#9FE1CB;--red:#F09595;--red-soft:#3a1d1d;--amber:#FAC775;--amber-soft:#3a2c14;--green-soft:#213012;--green-ink:#C0DD97;
+--btn:#262626;--btn-line:rgba(255,255,255,.16);--primary:#efefef;--on-primary:#191919;--rail:#5F5E5A}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:440px;margin:0 auto;padding:16px 16px 32px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:20px;font-weight:600;margin:0}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.chip.on{background:var(--green-soft);color:var(--green-ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+svg{display:block;width:100%;height:auto}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.m{background:var(--chip);border-radius:10px;padding:8px 10px}
+.m p{margin:0}.m .l{font-size:12px;color:var(--muted)}.m .v{font-size:17px;font-weight:600;margin-top:2px}
+.bar{height:6px;background:var(--chip);border-radius:3px;margin-top:12px;overflow:hidden}
+.bar div{height:6px;width:0;background:var(--teal);transition:width .3s}
+#msg{margin:10px 0 0;font-size:14px;color:var(--muted);min-height:20px}
+#msg.err{color:var(--red)}
+button{font:inherit;font-size:15px;color:var(--text);background:var(--btn);border:1px solid var(--btn-line);border-radius:12px;height:48px;cursor:pointer}
+button:active{transform:scale(.98)}
+.big{width:100%;height:56px;margin-top:12px;font-size:17px;font-weight:600;background:var(--primary);color:var(--on-primary);border:none}
+.row{display:flex;gap:8px;margin-top:8px}.row button{flex:1}
+.danger{color:var(--red)}
+.connect{height:40px;padding:0 14px;font-size:14px}
+label.l{font-size:14px;color:var(--muted);width:64px;flex:none}
+.set{display:flex;align-items:center;gap:10px}
+.set+.set{margin-top:12px}
+input[type=range]{flex:1;accent-color:var(--teal)}
+.seg{display:flex;flex:1;gap:6px}.seg button{flex:1;height:38px;font-size:14px}
+.seg button.on{background:var(--teal-soft);color:var(--teal-ink);border-color:transparent}
+details{margin-top:12px;font-size:13px;color:var(--muted)}
+#log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;max-height:180px;overflow:auto;margin:8px 0 0}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.demo{font-size:12px;padding:3px 8px;border-radius:6px;background:var(--amber-soft);color:var(--amber);margin-left:6px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>청소 로봇 <span id="demoTag" class="demo" hidden>데모</span></h1>
+  <span id="chip" class="chip">연결 안 됨</span>
+</header>
+
+<div class="row" id="connRow">
+  <button class="connect" id="bSerial" style="flex:2">블루투스 연결</button>
+  <button class="connect" id="bConnect" style="flex:1">HM-10</button>
+  <button class="connect" id="bDemo" style="flex:1">데모</button>
+</div>
+
+<div class="card">
+  <svg id="map" viewBox="-10 -45 520 410" role="img" aria-label="패널과 헤드 위치">
+    <rect id="rail" x="-10" y="-40" width="520" height="22" rx="4" fill="var(--rail)"/>
+    <rect id="panel" x="0" y="0" width="500" height="350" rx="4" fill="none" stroke="var(--btn-line)" stroke-width="3"/>
+    <g id="done"></g>
+    <rect id="cur" fill="var(--teal-soft)" opacity=".65" width="0" height="0"/>
+    <rect id="head" x="0" y="0" width="120" height="100" rx="8" fill="var(--teal)"/>
+  </svg>
+  <div class="metrics">
+    <div class="m"><p class="l">상태</p><p class="v" id="st">미연결</p></div>
+    <div class="m"><p class="l">패널 크기</p><p class="v" id="sz">—</p></div>
+    <div class="m"><p class="l">진행</p><p class="v" id="pg">0%</p></div>
+  </div>
+  <div class="bar"><div id="bar"></div></div>
+  <p id="msg">먼저 로봇과 블루투스로 연결하세요.</p>
+
+  <button class="big" id="bStart">청소 시작</button>
+  <div class="row">
+    <button id="bPause">일시정지</button>
+    <button id="bStop" class="danger">정지</button>
+  </div>
+  <div class="row">
+    <button id="bMeas">측정</button>
+    <button id="bHome">원점</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="set">
+    <label class="l" for="row">줄 간격</label>
+    <input type="range" id="row" min="20" max="150" step="10" value="80">
+    <span id="rowV" style="width:52px;text-align:right">80mm</span>
+  </div>
+  <div class="set">
+    <span class="l" style="font-size:14px;color:var(--muted);width:64px">모드</span>
+    <div class="seg"><button data-m="0" class="on">전체</button><button data-m="1">가장자리</button></div>
+  </div>
+  <p class="hint">줄 간격은 패드(세로 100mm)가 겹치도록 100mm보다 작게 두세요.</p>
+</div>
+
+<details>
+  <summary>통신 기록</summary>
+  <div id="log"></div>
+</details>
+</main>
+
+<script>
+// ---------- 기본 값 ----------
+const PAD_W = 120, PAD_H = 100;            // 패드 크기 (mm): X 120, Y 100
+const UUID_SVC = 0xffe0, UUID_CHR = 0xffe1; // HM-10
+const STATE_KO = {OFF:'미연결', IDLE:'대기', MEAS:'측정 중', HOME:'원점으로', CLEAN:'청소 중',
+                  PAUSE:'일시정지', STOP:'정지됨', DONE:'완료', ERR:'오류'};
+const ERR_KO = {
+  XSW:'X 스위치가 눌리지 않았습니다. 스위치 배선을 확인하세요.',
+  YSW:'Y 스위치가 눌리지 않았습니다. 스위치 배선을 확인하세요.',
+  REL:'스위치가 떨어지지 않습니다. 스위치나 배선을 확인하세요.',
+  PRESSED:'스위치가 눌린 상태입니다. 헤드를 손으로 가운데로 옮긴 뒤 다시 누르세요.',
+  NOMEAS:'먼저 측정을 눌러 패널 크기를 재세요.',
+  CMD:'로봇이 모르는 명령입니다.'};
+const BUSY = ['MEAS','HOME','CLEAN','PAUSE'];
+
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+let link = null;            // {send(text)} : 블루투스 또는 데모
+let state = 'OFF', size = null, seg = null, pausedAt = 0, progress = 0;
+let head = {x:0, y:0};
+
+// ---------- 화면 ----------
+function say(t, err){ $('msg').textContent = t; $('msg').className = err ? 'err' : ''; }
+function log(t){ const l = $('log'); l.textContent = (l.textContent + t + '\n').split('\n').slice(-60).join('\n'); l.scrollTop = 1e9; }
+
+function setState(s){
+  if (state === 'PAUSE' && s !== 'PAUSE' && seg) seg.t0 += performance.now() - pausedAt;   // 멈춘 시간만큼 애니메이션 미룸
+  if (s === 'PAUSE') pausedAt = performance.now();
+  if (s === 'HOME' && state === 'CLEAN' && seg) finishSeg(seg.x1, seg.y1);   // 청소를 마치고 돌아가는 길: 닦은 자리는 남김
+  if ((s === 'HOME' && state !== 'CLEAN') || s === 'MEAS') clearDone();      // 새로 시작할 때만 지움
+  state = s;
+  $('st').textContent = STATE_KO[s] || s;
+  $('bStart').textContent = s === 'PAUSE' ? '이어서 청소' : '청소 시작';
+  const words = {MEAS:'원점을 맞추고 가로·세로를 재는 중입니다.', HOME:'원점으로 가는 중입니다.',
+    CLEAN:'청소 중입니다.', PAUSE:'일시정지됨. "이어서 청소"를 누르면 이어서 닦습니다.',
+    STOP:'멈췄습니다. 원점을 누르면 처음 자리로 돌아갑니다.', DONE:'청소를 마치고 원점으로 돌아왔습니다.',
+    IDLE: size ? '준비됐습니다. 청소 시작을 누르세요.' : '측정을 눌러 패널 크기를 재세요.'};
+  if (s === 'CLEAN' && $('msg').className !== 'err') say(words.CLEAN);
+  else if (words[s] && s !== 'ERR') say(words[s]);
+  if (s === 'DONE') setProgress(100);
+}
+
+function setProgress(p){ progress = Math.max(0, Math.min(100, Math.round(p))); $('pg').textContent = progress + '%'; $('bar').style.width = progress + '%'; }
+
+function layout(){
+  const w = (size ? size.w : 380) + PAD_W, h = (size ? size.h : 250) + PAD_H;
+  $('panel').setAttribute('width', w); $('panel').setAttribute('height', h);
+  $('rail').setAttribute('width', w + 20);
+  $('map').setAttribute('viewBox', `-10 -45 ${w + 20} ${h + 55}`);
+  $('panel').setAttribute('stroke-dasharray', size ? '' : '10 8');
+}
+function placeHead(x, y){ head = {x, y}; $('head').setAttribute('x', x); $('head').setAttribute('y', y); }
+function stripRect(el, x0, y0, x1, y1){
+  el.setAttribute('x', Math.min(x0, x1)); el.setAttribute('y', Math.min(y0, y1));
+  el.setAttribute('width', Math.abs(x1 - x0) + PAD_W); el.setAttribute('height', Math.abs(y1 - y0) + PAD_H);
+}
+function addDone(x0, y0, x1, y1){
+  const r = document.createElementNS(SVGNS, 'rect');
+  r.setAttribute('fill', 'var(--teal-soft)'); r.setAttribute('opacity', '.65');
+  stripRect(r, x0, y0, x1, y1); $('done').appendChild(r);
+}
+function clearDone(){ $('done').innerHTML = ''; $('cur').setAttribute('width', 0); seg = null; setProgress(0); }
+function finishSeg(x, y){             // 지금 구간을 (x,y)까지 닦은 것으로 고정
+  if (!seg) return;
+  addDone(seg.x0, seg.y0, x, y); $('cur').setAttribute('width', 0); seg = null;
+}
+
+function frame(now){
+  if (seg){
+    const t = state === 'PAUSE' ? pausedAt : now;
+    const f = Math.max(0, Math.min(1, (t - seg.t0) / seg.ms));
+    const x = seg.x0 + (seg.x1 - seg.x0) * f, y = seg.y0 + (seg.y1 - seg.y0) * f;
+    placeHead(x, y); stripRect($('cur'), seg.x0, seg.y0, x, y);
+    setProgress(((seg.k - 1) + f) / seg.n * 100);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- 로봇에서 온 메시지 ----------
+function handle(line){
+  log('← ' + line);
+  const p = line.split(','), k = p[0];
+  if (k === 'ST') setState(p[1]);
+  else if (k === 'SZ'){ size = {w:+p[1], h:+p[2]}; layout(); $('sz').textContent = `${size.w + PAD_W}×${size.h + PAD_H}`; }
+  else if (k === 'CFG'){ $('row').value = p[1]; $('rowV').textContent = p[1] + 'mm'; markMode(p[2]); }
+  else if (k === 'POS'){
+    if (seg && state === 'PAUSE') return;          // 일시정지 중에는 구간을 이어서 그림
+    finishSeg(+p[1], +p[2]); placeHead(+p[1], +p[2]);
+  }
+  else if (k === 'SEG'){
+    if (seg) finishSeg(seg.x1, seg.y1);
+    seg = {k:+p[1], n:+p[2], x0:+p[3], y0:+p[4], x1:+p[5], y1:+p[6], ms:Math.max(200, +p[7]), t0:performance.now()};
+  }
+  else if (k === 'ER'){ say(ERR_KO[p[1]] || ('오류: ' + p[1]), true); }
+}
+
+// ---------- 버튼 ----------
+function send(cmd){
+  if (!link){ say('먼저 블루투스로 연결하세요.', true); return false; }
+  log('→ ' + cmd); link.send(cmd); return true;
+}
+$('bStart').onclick = () => { if (state === 'CLEAN') return say('이미 청소 중입니다.'); $('msg').className = ''; send('S'); };
+$('bPause').onclick = () => { if (!BUSY.includes(state) || state === 'PAUSE') return say('움직이는 중에만 일시정지할 수 있습니다.'); send('P'); };
+$('bStop').onclick  = () => { send('X'); };
+$('bMeas').onclick  = () => { if (BUSY.includes(state)) return say('움직이는 중에는 측정할 수 없습니다. 먼저 정지하세요.'); $('msg').className = ''; send('M'); };
+$('bHome').onclick  = () => { if (BUSY.includes(state)) return say('움직이는 중에는 먼저 정지하세요.'); $('msg').className = ''; send('H'); };
+$('row').oninput  = e => { $('rowV').textContent = e.target.value + 'mm'; };
+$('row').onchange = e => { if (BUSY.includes(state)){ say('움직이는 중에는 설정을 바꿀 수 없습니다.'); send('?'); return; } send('G' + e.target.value); };
+function markMode(m){ document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.m == m)); }
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  if (BUSY.includes(state)) return say('움직이는 중에는 설정을 바꿀 수 없습니다.');
+  markMode(b.dataset.m); send('E' + b.dataset.m);
+});
+
+// ---------- 연결 상태 ----------
+function connected(name, isDemo){
+  $('chip').textContent = '연결됨 · ' + name; $('chip').classList.add('on');
+  $('demoTag').hidden = !isDemo; $('connRow').hidden = true;
+  setState('IDLE'); send('?');
+}
+function disconnected(){
+  link = null; $('chip').textContent = '연결 안 됨'; $('chip').classList.remove('on');
+  $('connRow').hidden = false; $('demoTag').hidden = true; setState('OFF'); say('연결이 끊겼습니다. 다시 연결하세요.', true);
+}
+
+// ---------- BLE (HM-10): Web Bluetooth ----------
+$('bConnect').onclick = async () => {
+  if (!navigator.bluetooth){ say('이 브라우저는 블루투스를 지원하지 않습니다. 안드로이드 크롬에서 https 주소로 여세요.', true); return; }
+  try {
+    say('주변 기기를 찾는 중입니다. 목록에서 HM-10을 고르세요.');
+    const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:[UUID_SVC]});
+    dev.addEventListener('gattserverdisconnected', disconnected);
+    const server = await dev.gatt.connect();
+    const chr = await (await server.getPrimaryService(UUID_SVC)).getCharacteristic(UUID_CHR);
+    let buf = '';
+    const dec = new TextDecoder();
+    chr.addEventListener('characteristicvaluechanged', e => {
+      buf += dec.decode(e.target.value);
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0){ const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) handle(line); }
+    });
+    await chr.startNotifications();
+    const enc = new TextEncoder();
+    let q = Promise.resolve();
+    link = {send: text => {                       // 20바이트씩 차례로 보냄
+      const data = enc.encode(text + '\n');
+      for (let o = 0; o < data.length; o += 20){
+        const part = data.slice(o, o + 20);
+        q = q.then(() => (chr.writeValueWithoutResponse ? chr.writeValueWithoutResponse(part) : chr.writeValue(part))).catch(err => log('보내기 실패: ' + err));
+      }
+    }};
+    connected(dev.name || 'HM-10', false);
+  } catch (err){
+    if (err.name === 'NotFoundError') say('기기 선택을 취소했습니다.');
+    else say('연결하지 못했습니다: ' + err.message, true);
+  }
+};
+
+// ---------- 클래식 블루투스 (HC-06/HC-05) 또는 USB: Web Serial ----------
+// 안드로이드 크롬은 휴대폰에서 미리 페어링한 HC-06을 직렬 포트로 엽니다. PC 크롬에서는 USB로 꽂은 아두이노도 고를 수 있습니다.
+const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
+$('bSerial').onclick = async () => {
+  if (!('serial' in navigator)){
+    say('이 크롬은 HC-06 연결(Web Serial)을 지원하지 않습니다. 크롬을 최신 버전으로 업데이트하고 https 주소로 여세요.', true);
+    return;
+  }
+  let port;
+  try {
+    say('목록에서 HC-06을 고르세요. 안 보이면 휴대폰 블루투스 설정에서 먼저 페어링하세요(PIN 1234).');
+    port = await navigator.serial.requestPort({allowedBluetoothServiceClassIds:[SPP_UUID]});
+    await port.open({baudRate:9600});
+  } catch (err){
+    if (err.name === 'NotFoundError') say('기기 선택을 취소했습니다.');
+    else say('연결하지 못했습니다: ' + err.message, true);
+    return;
+  }
+  const writer = port.writable.getWriter(), enc = new TextEncoder();
+  link = {send: text => writer.write(enc.encode(text + '\n')).catch(err => log('보내기 실패: ' + err))};
+  const info = port.getInfo ? port.getInfo() : {};
+  connected(info.bluetoothServiceClassId ? 'HC-06' : 'USB', false);
+
+  const reader = port.readable.getReader(), dec = new TextDecoder();
+  let buf = '';
+  try {
+    while (true){
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0){ const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) handle(line); }
+    }
+  } catch (err){ log('읽기 끊김: ' + err.message); }
+  try { reader.releaseLock(); writer.releaseLock(); await port.close(); } catch (e){}
+  disconnected();
+};
+
+// ---------- 데모: 로봇 없이 화면을 둘러보기 (아두이노와 같은 메시지를 흉내 냄) ----------
+class Demo {
+  constructor(){ this.w = 380; this.h = 250; this.row = 80; this.mode = 0; this.meas = false;
+                 this.x = 0; this.y = 0; this.busy = false; this.paused = false; this.stop = false; this.state = 'IDLE'; }
+  out(s){ setTimeout(() => handle(s), 30); }
+  st(s){ this.state = s; this.out('ST,' + s); }
+  async wait(ms){ let t = 0; while (t < ms){ if (this.stop) return t; await new Promise(r => setTimeout(r, 40)); if (!this.paused) t += 40; } return ms; }
+  async go(x, y, k, n){
+    const x0 = this.x, y0 = this.y, ms = Math.round(Math.hypot(x - x0, y - y0) / 160 * 1000) + 300;
+    if (k) this.out(`SEG,${k},${n},${x0},${y0},${x},${y},${ms}`);
+    const t = await this.wait(ms), f = Math.min(1, t / ms);
+    this.x = Math.round(x0 + (x - x0) * f); this.y = Math.round(y0 + (y - y0) * f);
+    return !this.stop;
+  }
+  async home(){ return (await this.go(this.x, 0)) && (await this.go(0, 0)); }
+  async run(fn){ this.busy = true; this.stop = false; this.paused = false; await fn(); this.busy = false;
+                 if (this.stop){ this.out(`POS,${this.x},${this.y}`); this.st('STOP'); } }
+  send(c){
+    if (c === '?'){ this.out('ST,' + this.state); if (this.meas) this.out(`SZ,${this.w},${this.h}`); this.out(`CFG,${this.row},${this.mode}`); this.out(`POS,${this.x},${this.y}`); return; }
+    if (c === 'P'){ if (this.busy && !this.paused){ this.paused = true; this.resume = this.state; this.st('PAUSE'); } return; }
+    if (c === 'X'){ if (this.busy) this.stop = true; return; }
+    if (c === 'S' && this.paused){ this.paused = false; this.st(this.resume); return; }
+    if (this.busy) return;
+    if (c[0] === 'G'){ this.row = Math.min(150, Math.max(20, +c.slice(1))); this.out(`CFG,${this.row},${this.mode}`); return; }
+    if (c === 'E0' || c === 'E1'){ this.mode = +c[1]; this.out(`CFG,${this.row},${this.mode}`); return; }
+    if (c === 'M') this.run(async () => {
+      this.st('MEAS'); if (!(await this.home())) return; if (!(await this.wait(1200))) return;
+      this.meas = true; this.out(`SZ,${this.w},${this.h}`); this.out('POS,0,0'); this.st('IDLE'); });
+    else if (c === 'H') this.run(async () => { this.st('HOME'); if (await this.home()){ this.out('POS,0,0'); this.st('IDLE'); } });
+    else if (c === 'S'){
+      if (!this.meas){ this.out('ER,NOMEAS'); return; }
+      this.run(async () => {
+        this.st('HOME'); if (!(await this.home())) return;
+        this.st('CLEAN');
+        const path = [];
+        if (this.mode === 1) path.push([this.w, 0], [this.w, this.h], [0, this.h], [0, 0]);
+        else { let y = 0, right = true; while (true){ path.push([right ? this.w : 0, y]); right = !right; if (y >= this.h) break; y = Math.min(this.h, y + this.row); path.push([right ? 0 : this.w, y]); } }
+        for (let i = 0; i < path.length; i++) if (!(await this.go(path[i][0], path[i][1], i + 1, path.length))) return;
+        this.st('HOME'); if (!(await this.home())) return; this.out('POS,0,0'); this.st('DONE');
+      });
+    }
+  }
+}
+$('bDemo').onclick = () => { link = new Demo(); connected('데모 로봇', true); say('데모입니다. 측정 → 청소 시작 순서로 눌러 보세요.'); };
+
+layout();
+</script>
+</body>
+</html>
