@@ -151,7 +151,7 @@ function setState(s){
 function setProgress(p){ progress = Math.max(0, Math.min(100, Math.round(p))); $('pg').textContent = progress + '%'; $('bar').style.width = progress + '%'; }
 
 function layout(){
-  const w = (size ? size.w : 380) + PAD_W, h = (size ? size.h : 250) + PAD_H;
+  const w = (size ? size.w : 230) + PAD_W, h = (size ? size.h : 250) + PAD_H;
   $('panel').setAttribute('width', w); $('panel').setAttribute('height', h);
   $('rail').setAttribute('width', w + 20);
   $('map').setAttribute('viewBox', `-10 -45 ${w + 20} ${h + 55}`);
@@ -305,7 +305,7 @@ $('bSerial').onclick = async () => {
 
 // ---------- 데모: 로봇 없이 화면을 둘러보기 (아두이노와 같은 메시지를 흉내 냄) ----------
 class Demo {
-  constructor(){ this.w = 380; this.h = 250; this.row = 80; this.mode = 0; this.meas = false;
+  constructor(){ this.w = 230; this.h = 250; this.row = 80; this.mode = 0; this.meas = false;
                  this.x = 0; this.y = 0; this.busy = false; this.paused = false; this.stop = false; this.state = 'IDLE'; }
   out(s){ setTimeout(() => handle(s), 30); }
   st(s){ this.state = s; this.out('ST,' + s); }
